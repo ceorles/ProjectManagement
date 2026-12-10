@@ -22,12 +22,12 @@ function statusMessage(reservation, timeZone, isStaff) {
     case 'pending':
       if (reservation.can_approve) return 'This request is waiting for your decision: approve or reject it.'
       return isStaff
-        ? 'This request is waiting for the librarian\'s decision.'
-        : 'Waiting for the librarian\'s approval. You will be notified when it is approved or rejected. The places are held for you until then.'
+        ? 'This request is waiting for staff review.'
+        : 'Waiting for Faculty or Admin to review the request. You will be notified when it is approved or rejected. The places are held for you until then.'
     case 'rejected':
       return reservation.decision_note
         ? `This request was not approved. Reason: ${reservation.decision_note}`
-        : 'This request was not approved by the librarian.'
+        : 'Faculty or Admin declined this request.'
     case 'confirmed':
       if (reservation.can_check_in) {
         return `Check-in is open until ${formatClock(reservation.checkin_deadline, timeZone)}. After that the reservation is automatically cancelled.`
@@ -54,8 +54,8 @@ function events(reservation, timeZone) {
   return [
     { tone: 'blue', label: reservation.booked_by_staff ? 'Reserved by library staff' : 'Request submitted', time: at(reservation.created_at) },
     reservation.decided_at && !reservation.booked_by_staff && (reservation.status === 'rejected'
-      ? { tone: 'red', label: `Rejected by ${reservation.decided_by_name || 'the librarian'}`, time: at(reservation.decided_at) }
-      : { tone: 'green', label: `Approved by ${reservation.decided_by_name || 'the librarian'}`, time: at(reservation.decided_at) }),
+      ? { tone: 'red', label: `Rejected by ${reservation.decided_by_name || 'library staff'}`, time: at(reservation.decided_at) }
+      : { tone: 'green', label: `Approved by ${reservation.decided_by_name || 'library staff'}`, time: at(reservation.decided_at) }),
     reservation.checked_in_at && { tone: 'green', label: 'Checked in', time: at(reservation.checked_in_at) },
     reservation.checked_out_at && { tone: 'gray', label: 'Checked out', time: at(reservation.checked_out_at) },
     reservation.cancelled_at && { tone: 'red', label: 'Cancelled', time: at(reservation.cancelled_at) },
@@ -142,7 +142,12 @@ export default function ReservationDetailPage() {
                       {student.student_id && <span className="muted"> · {student.student_id}</span>}
                     </Detail>
                     {isStaff && <Detail label="Email">{student.email}</Detail>}
-                    {isStaff && student.program && <Detail label="Program">{student.program}</Detail>}
+                    {isStaff && student.classification_label && (
+                      <Detail label="Student classification">{student.classification_label}</Detail>
+                    )}
+                    {isStaff && student.classification !== 'visitor' && student.program && (
+                      <Detail label="Program">{student.program}</Detail>
+                    )}
                     {resource.type === 'room' && (
                       <Detail label="People">{reservation.participant_count} of {resource.capacity}</Detail>
                     )}
@@ -167,7 +172,7 @@ export default function ReservationDetailPage() {
                       code={reservation.code}
                       caption={isStaff
                         ? 'The student can show this code at the desk.'
-                        : 'Show this at the librarian desk, or check in yourself with the button above.'}
+                        : 'Show this at the library desk, or check in yourself with the button above.'}
                     />
                   </Card>
                 )}

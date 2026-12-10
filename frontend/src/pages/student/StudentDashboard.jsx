@@ -85,7 +85,7 @@ export default function StudentDashboard() {
                 <CircleAlert size={16} aria-hidden="true" />
                 <span>
                   New reservations are paused because {data.limits.no_shows} reservations were missed
-                  in the last {data.limits.no_show_window_days} days. Please see a librarian.
+                  in the last {data.limits.no_show_window_days} days. Please contact the library desk.
                 </span>
               </p>
             )}

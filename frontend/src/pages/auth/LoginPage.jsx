@@ -69,7 +69,7 @@ export default function LoginPage() {
           Sign in
         </Button>
         <p className="muted small center">
-          Librarian, student assistant and admin accounts are created by the library
+          Faculty, student assistant and admin accounts are created by the library
           administrator.
         </p>
       </form>

@@ -26,7 +26,7 @@ export default function ServicesSection({ services }) {
             <h3>Reserve a seat online</h3>
             <p>
               Request a seat, a whole table for your group, or a computer for the time you need.
-              The librarian reviews each request, and you check in when you arrive.
+              A Faculty member or Admin reviews each request, and you check in when you arrive.
             </p>
           </div>
           <Button to="/login" icon={Armchair}>Reserve now</Button>

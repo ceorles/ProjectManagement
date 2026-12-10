@@ -19,6 +19,7 @@ import { ROLES } from '../../utils/constants'
 import { formatTimestamp } from '../../utils/datetime'
 import { fieldError } from '../../utils/errors'
 import { initials } from '../../utils/roles'
+import { STUDENT_CLASSIFICATIONS } from '../../utils/studentInfo'
 
 function profileOf(user) {
   return {
@@ -59,6 +60,10 @@ function ProfileForm() {
         <TextField label="Email address" value={user.email} disabled readOnly
           hint="Contact the library to change your email." />
         <MobileNumberField label="Mobile number" {...bind('phone')} />
+        {user.role === 'student' && (
+          <TextField label="Student classification" disabled readOnly
+            value={STUDENT_CLASSIFICATIONS[user.classification] ?? STUDENT_CLASSIFICATIONS.regular} />
+        )}
         {(user.role === 'student' || user.role === 'assistant') && (
           <>
             <TextField label="Student ID" value={user.student_id || ''} disabled readOnly />

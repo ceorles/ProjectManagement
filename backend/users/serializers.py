@@ -42,6 +42,26 @@ def _unique_student_id(value, instance=None):
     return student_id
 
 
+def _require_school_details(attrs, instance=None):
+    """Require school details while preserving existing incomplete program data."""
+    if attrs.get('classification', getattr(instance, 'classification', None)) == User.Classification.VISITOR:
+        return
+
+    student_id = attrs.get('student_id', getattr(instance, 'student_id', None))
+    program = attrs.get('program', getattr(instance, 'program', ''))
+    existing_without_program = (
+        instance is not None and instance.is_student and not instance.program
+        and instance.classification != User.Classification.VISITOR
+    )
+    errors = {}
+    if not student_id:
+        errors['student_id'] = 'Enter your student ID.'
+    if not program and not existing_without_program:
+        errors['program'] = 'Choose a program from the list.'
+    if errors:
+        raise serializers.ValidationError(errors)
+
+
 class UserSerializer(serializers.ModelSerializer):
     """The signed-in user's own account, as returned by the auth endpoints."""
 
@@ -54,7 +74,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'full_name', 'role',
-            'student_id', 'program', 'year_level', 'phone',
+            'classification', 'student_id', 'program', 'year_level', 'phone',
             'can_manage_resources', 'date_joined',
         ]
         read_only_fields = fields
@@ -68,12 +88,12 @@ class RegisterSerializer(StudentInfoValidationMixin, serializers.ModelSerializer
 
     password = serializers.CharField(write_only=True, trim_whitespace=False)
     confirm_password = serializers.CharField(write_only=True, trim_whitespace=False)
-    student_id = serializers.CharField(max_length=20)
+    student_id = serializers.CharField(max_length=20, required=False, allow_blank=True, allow_null=True)
 
     class Meta:
         model = User
         fields = [
-            'email', 'first_name', 'last_name', 'student_id', 'program',
+            'email', 'first_name', 'last_name', 'classification', 'student_id', 'program',
             'year_level', 'phone', 'password', 'confirm_password',
         ]
 
@@ -81,12 +101,10 @@ class RegisterSerializer(StudentInfoValidationMixin, serializers.ModelSerializer
         return _unique_email(value)
 
     def validate_student_id(self, value):
-        student_id = self.clean_student_id(value)
-        if not student_id:
-            raise serializers.ValidationError('Enter your student ID.')
-        return _unique_student_id(student_id)
+        return _unique_student_id(self.clean_student_id(value))
 
     def validate(self, attrs):
+        _require_school_details(attrs)
         if attrs['password'] != attrs.pop('confirm_password'):
             raise serializers.ValidationError({'confirm_password': 'Passwords do not match.'})
         candidate = User(
@@ -119,6 +137,13 @@ class ProfileUpdateSerializer(StudentInfoValidationMixin, serializers.ModelSeria
     class Meta:
         model = User
         fields = ['first_name', 'last_name', 'phone', 'program', 'year_level']
+
+    def validate_program(self, value):
+        program = super().validate_program(value)
+        user = self.instance
+        if user.is_student and user.classification != User.Classification.VISITOR and user.program and not program:
+            raise serializers.ValidationError('Choose a program from the list.')
+        return program
 
 
 class ChangePasswordSerializer(serializers.Serializer):
@@ -154,7 +179,7 @@ class ManagedUserSerializer(StudentInfoValidationMixin, serializers.ModelSeriali
         model = User
         fields = [
             'id', 'email', 'first_name', 'last_name', 'full_name', 'role',
-            'student_id', 'program', 'year_level', 'phone',
+            'classification', 'student_id', 'program', 'year_level', 'phone',
             'can_manage_resources', 'is_active', 'date_joined', 'last_login', 'password',
         ]
         read_only_fields = ['id', 'date_joined', 'last_login', 'is_active']
@@ -168,7 +193,6 @@ class ManagedUserSerializer(StudentInfoValidationMixin, serializers.ModelSeriali
     def validate(self, attrs):
         instance = self.instance
         role = attrs.get('role', instance.role if instance else User.Role.STUDENT)
-        student_id = attrs.get('student_id', instance.student_id if instance else None)
 
         if instance is None and not attrs.get('password'):
             raise serializers.ValidationError({'password': 'A password is required.'})
@@ -178,8 +202,10 @@ class ManagedUserSerializer(StudentInfoValidationMixin, serializers.ModelSeriali
             if request and instance.pk == request.user.pk and role != instance.role:
                 raise serializers.ValidationError({'role': 'You cannot change your own role.'})
 
-        if role == User.Role.STUDENT and not student_id:
-            raise serializers.ValidationError({'student_id': 'Students need a student ID.'})
+        if role == User.Role.STUDENT:
+            _require_school_details(attrs, instance)
+        else:
+            attrs['classification'] = User.Classification.REGULAR
         # Student Assistants are students too, so they keep their student details.
         if role not in (User.Role.STUDENT, User.Role.ASSISTANT):
             attrs['student_id'] = None

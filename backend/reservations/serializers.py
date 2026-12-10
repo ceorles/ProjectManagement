@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from library.services import get_policy
 from users.models import User
+from users.student_info import program_code
 
 from .models import Reservation, describe_seats
 from .services import checkin_deadline, checkin_opens_at
@@ -119,6 +120,9 @@ class ReservationSerializer(serializers.ModelSerializer):
             data.update({
                 'student_id': student.student_id, 'email': student.email,
                 'program': student.program, 'year_level': student.year_level,
+                'program_code': program_code(student.program),
+                'classification': student.classification,
+                'classification_label': student.get_classification_display(),
             })
         return data
 

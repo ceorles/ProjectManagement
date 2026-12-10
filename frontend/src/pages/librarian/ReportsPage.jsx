@@ -19,7 +19,7 @@ const PERIODS = [
   { value: 90, label: '90 days' },
 ]
 
-/** Usage report for a chosen period. Available to librarians and admins. */
+/** Admin usage report for a chosen period. */
 export default function ReportsPage() {
   const [days, setDays] = useState(30)
   const query = useApiQuery(() => reportService.usage(days), [days], { keepPrevious: true })
@@ -95,7 +95,7 @@ export default function ReportsPage() {
                   {[
                     ['Completed', totals.completed, `${totals.completion_rate}%`],
                     ['Cancelled', totals.cancelled, `${totals.cancellation_rate}%`],
-                    ['Rejected', totals.rejected, 'Not approved by the librarian'],
+                    ['Rejected', totals.rejected, 'Declined by Faculty or Admin'],
                     ['No-show', totals.no_show, `${totals.no_show_rate}%`],
                     ['Still active', totals.pending + totals.confirmed + totals.checked_in, 'Pending, confirmed or checked in'],
                   ].map(([label, value, hint]) => (

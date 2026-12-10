@@ -61,7 +61,7 @@ export function BookingSuccess({ reservation, onDone }) {
         <p className="notice notice--warning">
           <Info size={16} aria-hidden="true" />
           <span>
-            Your request is <strong>pending</strong>. The librarian will review it, and you will
+            Your request is <strong>pending</strong>. Faculty or Admin will review it, and you will
             get a notification when it is approved or rejected. The places are held for you in
             the meantime.
           </span>
@@ -83,7 +83,7 @@ export function BookingSuccess({ reservation, onDone }) {
           {formatTimeRange(reservation.start_time, reservation.end_time)}
         </p>
       </div>
-      <ReservationPass code={reservation.code} caption="Show this code at the librarian desk if you are asked." />
+      <ReservationPass code={reservation.code} caption="Show this code at the library desk if you are asked." />
       <div className="form-actions">
         <Button variant="secondary" onClick={onDone}>Done</Button>
         <Button to={`/reservations/${reservation.id}`}>View reservation</Button>

@@ -37,15 +37,20 @@ class UserManager(BaseUserManager):
 
 class User(AbstractUser):
     """
-    One account table for all three roles. The role decides what a person can
-    do; student-only and librarian-only details are optional columns.
+    One account table for all four roles. The role controls permissions;
+    classification describes a Student account independently of access.
     """
 
     class Role(models.TextChoices):
         ADMIN = 'admin', 'Admin'
-        LIBRARIAN = 'librarian', 'Librarian'
+        LIBRARIAN = 'librarian', 'Faculty'
         ASSISTANT = 'assistant', 'Student Assistant'
         STUDENT = 'student', 'Student'
+
+    class Classification(models.TextChoices):
+        REGULAR = 'regular', 'Regular Student'
+        ALUMNI = 'alumni', 'Alumni Student'
+        VISITOR = 'visitor', 'Visitor'
 
     username = None
     email = models.EmailField('email address', unique=True)
@@ -54,6 +59,10 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.STUDENT)
 
     # Student details
+    classification = models.CharField(
+        max_length=7, choices=Classification.choices,
+        default=Classification.REGULAR, db_default=Classification.REGULAR,
+    )
     student_id = models.CharField(
         max_length=20, unique=True, null=True, blank=True, validators=[student_id_validator]
     )
@@ -62,10 +71,10 @@ class User(AbstractUser):
 
     phone = models.CharField(max_length=30, blank=True)
 
-    # Librarian permission granted by an Admin.
+    # Faculty permission granted by an Admin.
     can_manage_resources = models.BooleanField(
         default=False,
-        help_text='Allows a librarian to add, edit and disable seats.',
+        help_text='Allows a Faculty member to add, edit and disable seats.',
     )
 
     USERNAME_FIELD = 'email'

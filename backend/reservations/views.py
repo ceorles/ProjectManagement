@@ -5,11 +5,13 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 
 from config.exceptions import ApiError
 from config.permissions import IsLibraryStaff, IsReservationManager
+from users.models import User
+from users.student_info import official_program
 
 from . import services
 from .models import Reservation
@@ -76,6 +78,20 @@ class ReservationViewSet(
                 start_at__lt=to_datetime(date_to, time.min) + timedelta(days=1))
 
         if user.is_library_staff:
+            classification = params.get('classification', '').strip()
+            program_filter = params.get('program', '').strip()
+            program = official_program(program_filter)
+            if classification and classification not in User.Classification.values:
+                raise ValidationError({'classification': 'Choose a valid student classification.'})
+            if program_filter and not program:
+                raise ValidationError({'program': 'Choose a program from the list.'})
+            if classification:
+                queryset = queryset.filter(student__classification=classification)
+            if program and classification != User.Classification.VISITOR:
+                queryset = queryset.filter(student__program=program).exclude(
+                    student__classification=User.Classification.VISITOR,
+                )
+
             if params.get('student'):
                 queryset = queryset.filter(student_id=params['student'])
             search = params.get('search', '').strip()

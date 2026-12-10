@@ -207,7 +207,7 @@ export default function SeatRequestDialog({
           <TextAreaField
             label={`Reason for requesting ${seats.length} seats`} required rows={2} maxLength={200}
             placeholder="e.g. Group study for our thesis"
-            hint={`Needed for more than ${SEATS_WITHOUT_REASON} seats. The librarian reads it when reviewing the request.`}
+            hint={`Needed for more than ${SEATS_WITHOUT_REASON} seats. Staff read it when reviewing the request.`}
             value={reason} onChange={(event) => onReasonChange(event.target.value)}
           />
         )}
@@ -216,8 +216,7 @@ export default function SeatRequestDialog({
           <p className="notice notice--warning">
             <Info size={16} aria-hidden="true" />
             <span>
-              This sends a <strong>request</strong>. It is confirmed only after the librarian
-              approves it; you will be notified.
+              This sends a <strong>request</strong>. Faculty or Admin must approve it. You will be notified.
             </span>
           </p>
         )}

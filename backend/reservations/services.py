@@ -11,6 +11,7 @@ from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.text import Truncator
 from rest_framework.exceptions import PermissionDenied
 
 from activity.services import log_activity
@@ -21,6 +22,7 @@ from notifications.models import Notification
 from notifications.services import notify, notify_many
 from seats.models import Seat
 from users.models import User
+from users.student_info import program_code
 
 from .models import Reservation, ReservationSeat, ReservationSlot, describe_seats
 from .windows import check_bookable, slot_starts
@@ -83,6 +85,18 @@ def reviewers():
         role__in=(User.Role.LIBRARIAN, User.Role.ADMIN), is_active=True))
 
 
+def _request_notice(student, resource, when):
+    classification = student.get_classification_display()
+    program = ''
+    if student.classification != User.Classification.VISITOR:
+        program = program_code(student.program) or student.program
+    details = ' · '.join(filter(None, (program, classification)))
+    ending = f' ({details}) requested {resource} on {when}. It needs to be approved or rejected.'
+    # Keep the date and decision prompt within the existing notification limit.
+    name_limit = Notification._meta.get_field('message').max_length - len(ending)
+    return f'{Truncator(student.full_name).chars(name_limit)}{ending}'
+
+
 def _locked(reservation):
     return Reservation.objects.select_for_update().get(pk=reservation.pk)
 
@@ -138,7 +152,7 @@ def _check_student_limits(student, window, policy, now):
         if strikes >= policy.no_show_limit:
             raise ApiError(
                 f'Booking is suspended: {strikes} reservations were missed in the last '
-                f'{policy.no_show_window_days} days. Please see a librarian.',
+                f'{policy.no_show_window_days} days. Please contact the library desk.',
                 code='booking_suspended',
             )
 
@@ -231,7 +245,7 @@ def create_reservation(*, actor, student, window, resource_type=Reservation.Reso
         if actor.pk != student.pk:
             raise PermissionDenied('You can only make reservations for yourself.')
     elif not actor.can_manage_reservations:
-        raise PermissionDenied('Only a librarian can make a reservation for a student.')
+        raise PermissionDenied('Only Faculty or Admin can make a reservation for a student.')
     if not (student.is_student and student.is_active):
         raise ApiError('Reservations can only be made for active student accounts.',
                        code='invalid_student')
@@ -283,13 +297,12 @@ def create_reservation(*, actor, student, window, resource_type=Reservation.Reso
         else:
             notify(
                 student, 'Reservation request sent',
-                f'Your request for {label} on {when} is waiting for the librarian\'s approval.',
+                f'Your request for {label} on {when} is waiting for Faculty or Admin to review it.',
                 link=link,
             )
             notify_many(
                 reviewers(), 'New reservation request',
-                f'{student.full_name} requested {label} on {when}. '
-                'It needs to be approved or rejected.',
+                _request_notice(student, label, when),
                 level=Notification.Level.WARNING, link=link,
             )
             log_activity(
@@ -304,7 +317,7 @@ def create_reservation(*, actor, student, window, resource_type=Reservation.Reso
 
 def _require_reviewer(actor):
     if not actor.can_manage_reservations:
-        raise PermissionDenied('Only a librarian can approve or reject reservations.')
+        raise PermissionDenied('Only Faculty or Admin can approve or reject reservations.')
 
 
 def approve_reservation(reservation, *, actor):
@@ -570,10 +583,10 @@ def check_in(reservation, *, actor):
             if reservation.student_id != actor.pk:
                 raise PermissionDenied('You can only check in to your own reservations.')
             if not policy.allow_self_checkin:
-                raise ApiError('Please check in at the librarian desk.',
+                raise ApiError('Please check in at the library desk.',
                                code='self_checkin_disabled')
         if reservation.status == Status.PENDING:
-            raise ApiError('This request has not been approved by the librarian yet.',
+            raise ApiError('This request is still waiting for approval.',
                            code='not_approved')
         if reservation.status != Status.CONFIRMED:
             raise ApiError(
@@ -647,7 +660,7 @@ def check_out(reservation, *, actor):
 def mark_no_show(reservation, *, actor):
     """Librarian/admin: release a reservation whose student has not arrived."""
     if not actor.can_manage_reservations:
-        raise PermissionDenied('Only a librarian can record a no-show.')
+        raise PermissionDenied('Only Faculty or Admin can record a no-show.')
     now = timezone.now()
     with transaction.atomic():
         reservation = _locked(reservation)

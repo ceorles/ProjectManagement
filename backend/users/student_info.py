@@ -84,6 +84,12 @@ def official_program(value):
     return _PROGRAM_SPELLINGS.get(_key(value))
 
 
+def program_code(value):
+    """The short code for a known program, or None for a legacy value."""
+    name = official_program(value)
+    return next((code for code, program in PROGRAMS.items() if program == name), None)
+
+
 # ── Mobile number ──────────────────────────────────────────────────────────
 
 MOBILE_PATTERN = re.compile(r'^09\d{9}$')

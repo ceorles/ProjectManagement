@@ -343,7 +343,8 @@ class StudentAssistantTests(PortalTestCase):
     def test_public_registration_cannot_create_an_assistant(self):
         response = self.client.post('/api/auth/register/', {
             'email': 'sneak@test.edu', 'first_name': 'Sne', 'last_name': 'Aky',
-            'student_id': '022A-00900', 'password': PASSWORD, 'confirm_password': PASSWORD,
+            'student_id': '022A-00900', 'program': 'BSIT',
+            'password': PASSWORD, 'confirm_password': PASSWORD,
             'role': 'assistant',
         })
         self.assertEqual(response.status_code, 201)

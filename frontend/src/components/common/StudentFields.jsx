@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
-  PROGRAMS, STUDENT_ID_EXAMPLE, YEAR_LEVELS, formatName, formatStudentId, mobileProblem,
+  PROGRAMS, STUDENT_CLASSIFICATIONS, STUDENT_ID_EXAMPLE, YEAR_LEVELS,
+  formatName, formatStudentId, mobileProblem,
 } from '../../utils/studentInfo'
 import { SelectField, TextField } from './FormControls'
 
@@ -69,6 +70,16 @@ export function YearLevelField({ value, emptyLabel = 'Select...', ...props }) {
       <option value="">{emptyLabel}</option>
       {YEAR_LEVELS.map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}
       {!known && <option value={value}>Year {value} (no longer offered)</option>}
+    </SelectField>
+  )
+}
+
+export function StudentClassificationField(props) {
+  return (
+    <SelectField label="Student classification" {...props}>
+      {Object.entries(STUDENT_CLASSIFICATIONS).map(([value, label]) => (
+        <option key={value} value={value}>{label}</option>
+      ))}
     </SelectField>
   )
 }

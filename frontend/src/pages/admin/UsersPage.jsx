@@ -10,7 +10,7 @@ import {
 } from '../../components/common/FormControls'
 import Modal from '../../components/common/Modal'
 import {
-  MobileNumberField, NameField, ProgramField, StudentIdField, YearLevelField,
+  MobileNumberField, NameField, ProgramField, StudentClassificationField, StudentIdField, YearLevelField,
 } from '../../components/common/StudentFields'
 import PageHeader from '../../components/common/PageHeader'
 import Pagination from '../../components/common/Pagination'
@@ -30,7 +30,7 @@ import { formatName } from '../../utils/studentInfo'
 const ROLE_TABS = [
   { value: '', label: 'Everyone' },
   { value: 'student', label: 'Students' },
-  { value: 'librarian', label: 'Librarians' },
+  { value: 'librarian', label: 'Faculty' },
   { value: 'assistant', label: 'Assistants' },
   { value: 'admin', label: 'Admins' },
 ]
@@ -44,10 +44,10 @@ const SORTS = [
 const ROLE_TONE = { admin: 'blue', librarian: 'yellow', assistant: 'green', student: 'gray' }
 const EMPTY = {
   role: 'librarian', first_name: '', last_name: '', email: '', phone: '',
-  student_id: '', program: '', year_level: '', can_manage_resources: false,
+  classification: 'regular', student_id: '', program: '', year_level: '', can_manage_resources: false,
 }
 
-/** Create or edit an account. Librarian accounts can only be made here. */
+/** Create or edit a portal account. */
 function UserFormModal({ account, defaultRole, onClose, onSaved }) {
   const { user: me } = useAuth()
   const editing = Boolean(account)
@@ -58,6 +58,7 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
       ? {
         role: account.role, first_name: account.first_name, last_name: account.last_name,
         email: account.email, phone: account.phone, student_id: account.student_id || '',
+        classification: account.classification ?? 'regular',
         program: account.program, year_level: account.year_level || '',
         can_manage_resources: account.can_manage_resources,
       }
@@ -90,6 +91,10 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
   const cancel = () => { clearDraft(); onClose() }
   // Student assistants are students who help in the library.
   const isStudent = values.role === 'student' || values.role === 'assistant'
+  const isVisitor = values.role === 'student' && values.classification === 'visitor'
+  const requiresSchoolDetails = values.role === 'student' && !isVisitor
+  const hadOptionalProgram = account?.role === 'student'
+    && account.classification !== 'visitor' && !account.program
 
   return (
     <Modal
@@ -109,7 +114,7 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
         <FormError className="span-2" error={error?.fields ? null : error} />
         <SelectField label="Role" className="span-2" disabled={editing && account.id === me.id}
           hint={editing && account.id === me.id ? 'You cannot change your own role.' : undefined} {...bind('role')}>
-          <option value="librarian">Librarian - approves reservations, runs daily operations</option>
+          <option value="librarian">Faculty - approves reservations, runs daily operations</option>
           <option value="assistant">Student Assistant - helps with check-ins and monitoring</option>
           <option value="student">Student - requests seats, tables and computers</option>
           <option value="admin">Admin - full access</option>
@@ -118,18 +123,24 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
         <NameField label="Last name" required {...bind('last_name')} />
         <TextField label="Email address" type="email" required autoComplete="off" {...bind('email')} />
         <MobileNumberField label="Mobile number" {...bind('phone')} />
+        {values.role === 'student' && (
+          <StudentClassificationField className="span-2" {...bind('classification')} />
+        )}
         {isStudent && (
           <>
-            <StudentIdField label="Student ID" required={values.role === 'student'}
-              hint="As printed on the student's school ID. The hyphen is added for you." {...bind('student_id')} />
+            <StudentIdField label="Student ID" required={requiresSchoolDetails}
+              hint={isVisitor ? 'Optional for visitors with a DLL student ID.' : undefined}
+              {...bind('student_id')} />
             <YearLevelField emptyLabel="Not set" {...bind('year_level')} />
-            <ProgramField className="span-2" emptyLabel="Not set" {...bind('program')} />
+            <ProgramField className="span-2" emptyLabel="Not set"
+              required={requiresSchoolDetails && !hadOptionalProgram}
+              hint={isVisitor ? 'Optional for visitors.' : undefined} {...bind('program')} />
           </>
         )}
         {values.role === 'librarian' && (
           <Checkbox
             className="span-2" label="May manage seats"
-            description="Lets this librarian add, edit and take seats and tables out of service."
+            description="Lets this Faculty member add, edit and take seats and tables out of service."
             checked={values.can_manage_resources}
             onChange={(event) => setField('can_manage_resources', event.target.checked)}
           />
@@ -268,7 +279,7 @@ export default function UsersPage() {
     <>
       <PageHeader
         title="Users"
-        description="Create librarian and student assistant accounts, manage students, and control who can sign in."
+        description="Create Faculty and student assistant accounts, manage students, and control who can sign in."
         actions={<Button icon={UserPlus} onClick={() => setDialog({ type: 'form' })}>Create account</Button>}
       />
 

@@ -6,7 +6,7 @@ import {
   FormError, PasswordField, TextField,
 } from '../../components/common/FormControls'
 import {
-  MobileNumberField, NameField, ProgramField, StudentIdField, YearLevelField,
+  MobileNumberField, NameField, ProgramField, StudentClassificationField, StudentIdField, YearLevelField,
 } from '../../components/common/StudentFields'
 import { useAuth } from '../../hooks/useAuth'
 import { useFormDraft } from '../../hooks/useFormDraft'
@@ -15,7 +15,8 @@ import { formatName, mobileProblem, studentIdProblem } from '../../utils/student
 import AuthLayout from './AuthLayout'
 
 const EMPTY = {
-  first_name: '', last_name: '', email: '', student_id: '', program: '', year_level: '', phone: '',
+  first_name: '', last_name: '', email: '', classification: 'regular',
+  student_id: '', program: '', year_level: '', phone: '',
 }
 
 /** Student self-registration. Staff accounts cannot be created here. */
@@ -41,11 +42,15 @@ export default function RegisterPage() {
     },
   })
   const mismatch = passwords.confirm_password && passwords.password !== passwords.confirm_password
+  const isVisitor = values.classification === 'visitor'
 
   const submit = async (event) => {
     event.preventDefault()
     if (submitting || mismatch) return
-    const found = { student_id: studentIdProblem(values.student_id), phone: mobileProblem(values.phone) }
+    const found = {
+      student_id: !isVisitor || values.student_id ? studentIdProblem(values.student_id) : null,
+      phone: mobileProblem(values.phone),
+    }
     if (found.student_id || found.phone) {
       setProblems(found)
       setError('Please check the highlighted fields.')
@@ -88,9 +93,13 @@ export default function RegisterPage() {
           <NameField label="Last name" autoComplete="family-name" required {...bind('last_name')} />
           <TextField label="Email address" type="email" autoComplete="email" required
             className="span-2" placeholder="you@university.edu" {...bind('email')} />
-          <StudentIdField label="Student ID" required {...bind('student_id')} />
+          <StudentClassificationField className="span-2" {...bind('classification')} />
+          <StudentIdField label="Student ID" required={!isVisitor}
+            hint={isVisitor ? 'Optional for visitors with a DLL student ID.' : undefined}
+            {...bind('student_id')} />
           <YearLevelField {...bind('year_level')} />
-          <ProgramField className="span-2" {...bind('program')} />
+          <ProgramField className="span-2" required={!isVisitor}
+            hint={isVisitor ? 'Optional for visitors.' : undefined} {...bind('program')} />
           <MobileNumberField label="Mobile number" hint="Optional." {...bind('phone')} />
           <PasswordField
             label="Password" name="password" autoComplete="new-password" required

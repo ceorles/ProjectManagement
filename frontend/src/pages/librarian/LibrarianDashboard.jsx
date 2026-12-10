@@ -48,7 +48,7 @@ export default function LibrarianDashboard() {
             <div className="stat-grid">
               <StatCard icon={Inbox} label="Pending requests" value={data.pending_count}
                 tone={data.pending_count ? 'yellow' : 'gray'} to="/manage/reservations"
-                hint={canManageReservations ? 'Waiting for your approval' : 'Waiting for the librarian'} />
+                hint={canManageReservations ? 'Waiting for your approval' : 'Waiting for staff review'} />
               <StatCard icon={CalendarCheck} label="Reservations today" value={data.today.total}
                 to="/manage/reservations"
                 hint={`${data.today.no_show} no-show${data.today.no_show === 1 ? '' : 's'}`} />
@@ -69,7 +69,7 @@ export default function LibrarianDashboard() {
                   title="Pending requests" icon={Inbox}
                   subtitle={canManageReservations
                     ? 'Students are waiting for these to be approved or rejected.'
-                    : 'Waiting for the librarian to approve or reject.'}
+                    : 'Waiting for Faculty or Admin to approve or reject.'}
                   action={data.pending_count > data.pending.length && (
                     <Link to="/manage/reservations" className="small strong">All {data.pending_count}</Link>
                   )}

@@ -4,7 +4,7 @@ Library Seat & Study Room Reservation Portal. This file records what is built,
 what has been verified, and what is left. Updated at the end of each work
 session.
 
-**Last updated:** 2026-11-23
+**Last updated:** 2026-12-10
 
 ## Status at a glance
 
@@ -17,9 +17,48 @@ session.
 | Public website (landing page) | Complete and tested (revision 2, below). |
 | Documentation | `README.md`, `frontend/README.md`, `docs/Functional_Requirements.pdf` and `.md` (see `docs/`). |
 
-The system is **deployed** (Render Static Site + Render Web Service + Supabase
-PostgreSQL). Revision 5 is in the working tree and **not committed yet**; pushing
-it makes Render apply migrations `users.0004` and `users.0005` to Supabase.
+The production deployment uses a Render Static Site, a Render Web Service and
+Supabase PostgreSQL. Revision 6 was verified locally. Its migration is ready for
+the existing Render deployment process.
+
+## Session of 2026-12-10: revision 6 (classification, filters and Faculty)
+
+- Student registration and Admin account management use a single classification
+  choice. Regular Student is the default. New Regular and Alumni Students need
+  an official program and a DLL student ID. Visitors can leave both blank.
+  Existing students with blank programs can still update their accounts.
+- Staff Reservations shows the program code and classification. The Django API
+  combines program and classification with search, date and status before
+  paginating. Selecting Visitor makes the program filter inapplicable. The
+  desktop table and mobile cards retain access to reservation actions.
+- New staff request notifications include the student's classification and
+  program when applicable. They retain the approval prompt, dates and link.
+  Historical notification text stays as originally saved.
+- Faculty is the visible portal role label. The stored `librarian` role key
+  remains in use for existing accounts, including reservation approval,
+  check-in and optional seat management. Reports remain Admin-only.
+- `users.0006_student_classification` adds a database default of `regular` so
+  existing rows and inserts from the previous backend during a rolling deploy
+  receive that value. It changes role label metadata without rewriting roles,
+  passwords, programs or relationships.
+
+The authorized read-only Supabase backup was saved under `backend/` as
+`backup-supabase-before-student-classification-2026-12-10.dump`. It is excluded
+from Git. Its manifest includes the application users, reservations and
+notifications tables. Supabase migrations and deployment were not run.
+
+| Check | Result |
+|---|---|
+| Django full suite on SQLite | 225 passed |
+| Django affected suites on isolated PostgreSQL 18 | 95 passed |
+| Django full suite on isolated PostgreSQL 18 | 223 passed. Two scheduler tests failed with a closed connection. Both failures reproduced on the unchanged baseline. |
+| PostgreSQL migration rehearsal | Older account inserts, password hashes, programs, staff permissions, reservation links and historical notices verified |
+| Migration consistency, frontend lint and production build | Passed. Production build generated the PWA manifest and service worker. |
+| Production-build browser test against isolated PostgreSQL | Visitor and Alumni sign-up, draft persistence, the three notification formats and unread updates, seat and computer requests, filters and reset, Faculty approval/rejection and code lookup, Visitor QR pass, Admin pages and Student Assistant permission checks. Desktop table and mobile cards fit without sideways page scrolling. |
+
+Browser verification reached the PWA installation instructions and the QR pass
+and desk code lookup. Native app installation and scanning with a physical
+camera were outside the completed checks.
 
 ## Session of 2026-11-23: revision 5 (student details, filters, footer)
 

@@ -29,7 +29,7 @@ class IsReservationManager(BasePermission):
     included. Reports are for Admins only (IsAdmin).
     """
 
-    message = 'Only a librarian can perform this action.'
+    message = 'Only Faculty or Admin can perform this action.'
 
     def has_permission(self, request, view):
         return _authenticated(request) and request.user.can_manage_reservations

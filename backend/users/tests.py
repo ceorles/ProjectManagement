@@ -3,6 +3,7 @@ from django.conf import settings
 from config.test_utils import PASSWORD, PortalTestCase, at, frozen_time
 from reservations.models import Reservation
 from users.models import User
+from users.student_info import PROGRAMS
 
 AJAX = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest'}
 
@@ -11,7 +12,8 @@ class RegistrationTests(PortalTestCase):
     def payload(self, **overrides):
         data = {
             'email': 'New.Student@Test.edu', 'first_name': 'Nia', 'last_name': 'New',
-            'student_id': '023A-00100', 'password': PASSWORD, 'confirm_password': PASSWORD,
+            'student_id': '023A-00100', 'program': PROGRAMS['BSIT'],
+            'password': PASSWORD, 'confirm_password': PASSWORD,
         }
         data.update(overrides)
         return data
@@ -21,6 +23,7 @@ class RegistrationTests(PortalTestCase):
         self.assertEqual(response.status_code, 201)
         self.assertIn('access', response.data)
         self.assertEqual(response.data['user']['role'], 'student')
+        self.assertEqual(response.data['user']['classification'], 'regular')
         self.assertEqual(response.data['user']['email'], 'new.student@test.edu')
         cookie = response.cookies[settings.REFRESH_COOKIE_NAME]
         self.assertTrue(cookie['httponly'])
@@ -50,6 +53,37 @@ class RegistrationTests(PortalTestCase):
         mismatch = self.client.post(
             '/api/auth/register/', self.payload(confirm_password='Different!123'))
         self.assertIn('confirm_password', mismatch.data['error']['fields'])
+
+    def test_alumni_classification_survives_session_refresh(self):
+        registration = self.client.post('/api/auth/register/', self.payload(classification='alumni'))
+        self.assertEqual(registration.status_code, 201, registration.data)
+        refreshed = self.client.post('/api/auth/refresh/', **AJAX)
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed.data['user']['classification'], 'alumni')
+
+    def test_visitors_can_register_without_program_or_school_id(self):
+        payload = self.payload(classification='visitor')
+        del payload['program'], payload['student_id']
+        for email in ('visitor1@test.edu', 'visitor2@test.edu'):
+            registration = self.client.post('/api/auth/register/', {**payload, 'email': email})
+            self.assertEqual(registration.status_code, 201, registration.data)
+            self.assertEqual(registration.data['user']['classification'], 'visitor')
+            self.assertEqual(registration.data['user']['program'], '')
+            self.assertIsNone(registration.data['user']['student_id'])
+
+    def test_regular_and_alumni_need_a_program(self):
+        for classification in ('regular', 'alumni'):
+            registration = self.client.post('/api/auth/register/', self.payload(
+                classification=classification, program='', student_id=''))
+            self.assertEqual(registration.status_code, 400)
+            self.assertEqual(set(registration.data['error']['fields']), {'program', 'student_id'})
+
+    def test_registration_rejects_unknown_or_combined_classification(self):
+        for invalid in ('alumni,visitor', 'unknown', ['alumni', 'visitor']):
+            registration = self.client.post(
+                '/api/auth/register/', self.payload(classification=invalid), format='json')
+            self.assertEqual(registration.status_code, 400)
+            self.assertIn('classification', registration.data['error']['fields'])
 
 
 class SessionTests(PortalTestCase):
@@ -139,15 +173,42 @@ class AccountManagementTests(PortalTestCase):
         'role': 'librarian', 'password': PASSWORD, 'can_manage_resources': True,
     }
 
-    def test_admin_can_create_a_librarian(self):
+    def test_admin_can_create_faculty_using_the_existing_role_key(self):
         self.login_as(self.admin)
         response = self.client.post('/api/users/', self.librarian_payload)
         self.assertEqual(response.status_code, 201, response.data)
         user = User.objects.get(email='new.librarian@test.edu')
         self.assertEqual(user.role, User.Role.LIBRARIAN)
+        self.assertEqual(user.get_role_display(), 'Faculty')
         self.assertTrue(user.can_manage_resources)
         self.assertTrue(user.check_password(PASSWORD))
         self.assertNotIn('password', response.data)
+
+    def test_admin_can_create_and_reclassify_a_student_account(self):
+        self.login_as(self.admin)
+        response = self.client.post('/api/users/', {
+            'email': 'managed.visitor@test.edu', 'first_name': 'Managed', 'last_name': 'Visitor',
+            'role': 'student', 'classification': 'visitor', 'password': PASSWORD,
+        })
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertIsNone(response.data['student_id'])
+        self.assertEqual(response.data['classification'], 'visitor')
+        account_url = f"/api/users/{response.data['id']}/"
+        rejected = self.client.patch(account_url, {'classification': 'alumni'})
+        self.assertEqual(rejected.status_code, 400)
+        saved = self.client.patch(account_url, {
+            'classification': 'alumni', 'student_id': '023A-00501', 'program': 'BSIT',
+        })
+        self.assertEqual(saved.status_code, 200, saved.data)
+        self.assertEqual(saved.data['classification'], 'alumni')
+        self.assertEqual(saved.data['program'], PROGRAMS['BSIT'])
+
+    def test_admin_can_keep_an_existing_blank_program(self):
+        self.login_as(self.admin)
+        response = self.client.patch(f'/api/users/{self.student.pk}/', {'first_name': 'Samuel'})
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['program'], '')
+        self.assertEqual(response.data['classification'], 'regular')
 
     def test_only_admins_can_manage_accounts(self):
         for user in (self.librarian, self.student):

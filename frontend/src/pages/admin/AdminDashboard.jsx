@@ -33,7 +33,7 @@ export default function AdminDashboard() {
           <div className="stack-lg">
             <div className="stat-grid stat-grid--3">
               <StatCard icon={GraduationCap} label="Students" value={data.totals.students} to="/admin/users" />
-              <StatCard icon={Users} label="Librarians" value={data.totals.librarians} to="/admin/users" />
+              <StatCard icon={Users} label="Faculty" value={data.totals.librarians} to="/admin/users" />
               <StatCard icon={CalendarClock} label="Active reservations" value={data.totals.active_reservations}
                 tone="green" to="/manage/reservations"
                 hint={`${data.totals.pending_requests} awaiting approval`} />

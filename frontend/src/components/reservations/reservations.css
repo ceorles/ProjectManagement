@@ -1,5 +1,28 @@
 /* Booking controls, reservation cards, the day timeline and the QR pass. */
 
+.reservation-filters {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: inherit;
+  min-width: 0;
+}
+
+.reservation-filters select.input { max-width: 100%; min-width: 0; }
+
+.reservation-management .table th { white-space: normal; }
+.reservation-management .table { table-layout: fixed; }
+.reservation-management .table-wrap:not(.is-stacked) .table :is(th, td) { padding-inline: 12px; }
+.reservation-management th:nth-child(1) { width: 21%; }
+.reservation-management th:nth-child(2) { width: 14%; }
+.reservation-management th:nth-child(3) { width: 15%; }
+.reservation-management th:nth-child(4) { width: 15%; }
+.reservation-management th:nth-child(5) { width: 8%; }
+.reservation-management th:nth-child(6) { width: 9%; }
+.reservation-management .table__actions { white-space: normal; }
+.reservation-management .table-wrap.is-stacked .table td::before { flex: 0 1 auto; }
+.reservation-management .table td { overflow-wrap: anywhere; }
+
 /* ── Date / time picker ──────────────────────────────────────────────────── */
 
 .window-picker { display: flex; flex-direction: column; gap: 16px; }

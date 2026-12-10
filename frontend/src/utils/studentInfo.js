@@ -9,6 +9,12 @@ export const YEAR_LEVELS = [
   { value: 4, label: '4th Year' },
 ]
 
+export const STUDENT_CLASSIFICATIONS = {
+  regular: 'Regular Student',
+  alumni: 'Alumni Student',
+  visitor: 'Visitor',
+}
+
 /** Full official names. They are what is saved and shown everywhere. */
 export const PROGRAMS = [
   'Bachelor of Science in Accountancy',

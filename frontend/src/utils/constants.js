@@ -2,7 +2,7 @@
 
 export const ROLES = {
   admin: 'Admin',
-  librarian: 'Librarian',
+  librarian: 'Faculty',
   assistant: 'Student Assistant',
   student: 'Student',
 }

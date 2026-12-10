@@ -13,6 +13,7 @@ backend/media/
 
 # Database and media backups contain personal data: never commit them
 backend/backup*.json
+backend/backup*.dump
 backend/media-backup*.zip
 backend/student-ids*.csv
 
