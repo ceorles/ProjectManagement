@@ -15,6 +15,11 @@ class ClassifiedReservationsTests(PortalTestCase):
         cls.other_student.program = PROGRAMS['BSIT']
         cls.other_student.classification = User.Classification.ALUMNI
         cls.other_student.save(update_fields=['program', 'classification'])
+        cls.irregular_student = User.objects.create_user(
+            email='irregular@test.edu', first_name='Ira', last_name='Student',
+            classification=User.Classification.IRREGULAR, student_id='023A-00101',
+            program=PROGRAMS['BSIT'],
+        )
         cls.visitor = User.objects.create_user(
             email='visitor@test.edu', first_name='Ari', last_name='Visitor',
             classification=User.Classification.VISITOR,
@@ -24,6 +29,7 @@ class ClassifiedReservationsTests(PortalTestCase):
         super().setUp()
         self.enterContext(frozen_time(at(hour=8)))
         self.regular = self.request_seats([self.seat])
+        self.irregular = self.request_seats([self.computer], student=self.irregular_student)
         self.alumni = self.request_seats([self.seat2], student=self.other_student)
         self.guest = self.request_seats([self.table[0]], student=self.visitor)
         self.later = self.book_seat(seat=self.seat, day=MONDAY + timedelta(days=1))
@@ -45,10 +51,34 @@ class ClassifiedReservationsTests(PortalTestCase):
                 self.assertEqual(result['results'][0]['student']['classification_label'], 'Regular Student')
 
         page = self.list_reservations(program='BSIT', page_size=1, ordering='-start_at')
-        self.assertEqual(page['count'], 3)
+        self.assertEqual(page['count'], 4)
         self.assertEqual(page['results'][0]['id'], self.later.id)
         self.assertIsNotNone(page['next'])
-        self.assertEqual(self.list_reservations(program='BSIT', page_size=1, page=2)['count'], 3)
+        self.assertEqual(self.list_reservations(program='BSIT', page_size=1, page=2)['count'], 4)
+
+    def test_irregular_filter_combines_with_program_and_shows_classification(self):
+        self.login_as(self.librarian)
+        results = self.list_reservations(program='BSIT', classification='irregular')['results']
+        self.assertEqual([r['id'] for r in results], [self.irregular.id])
+        self.assertEqual(results[0]['student']['program_code'], 'BSIT')
+        self.assertEqual(results[0]['student']['classification_label'], 'Irregular Student')
+        self.assertEqual(self.list_reservations(program='BSA', classification='irregular')['count'], 0)
+
+    def test_faculty_can_approve_and_check_in_an_irregular_student(self):
+        self.login_as(self.librarian)
+        url = f'/api/reservations/{self.irregular.id}/'
+        response = self.client.post(f'{url}approve/')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data['status'], 'confirmed')
+        self.assertEqual(response.data['student']['classification_label'], 'Irregular Student')
+
+        with frozen_time(at(hour=11)):
+            lookup = self.client.get('/api/reservations/lookup/', {'code': self.irregular.code})
+            self.assertEqual(lookup.status_code, 200)
+            self.assertEqual(lookup.data['id'], self.irregular.id)
+            checked_in = self.client.post(f'{url}check-in/')
+        self.assertEqual(checked_in.status_code, 200, checked_in.data)
+        self.assertEqual(checked_in.data['status'], 'checked_in')
 
     def test_visitors_bypass_program_filter_and_alumni_serialize_with_program(self):
         self.login_as(self.librarian)
@@ -76,6 +106,7 @@ class ClassifiedReservationsTests(PortalTestCase):
         notices = Notification.objects.filter(user=self.librarian, title='New reservation request')
         for reservation, details in (
             (self.regular, 'BSIT · Regular Student'),
+            (self.irregular, 'BSIT · Irregular Student'),
             (self.alumni, 'BSIT · Alumni Student'),
             (self.guest, 'Visitor'),
         ):
@@ -85,7 +116,7 @@ class ClassifiedReservationsTests(PortalTestCase):
             self.assertFalse(notice.is_read)
 
         initial = self.client.get('/api/notifications/unread-count/').data['unread']
-        notice = notices.get(link=f'/reservations/{self.guest.id}')
+        notice = notices.get(link=f'/reservations/{self.irregular.id}')
         self.assertEqual(self.client.post(f'/api/notifications/{notice.id}/read/').status_code, 200)
         self.assertEqual(self.client.get(notice.link.replace('/reservations/', '/api/reservations/') + '/').status_code, 200)
         self.assertEqual(self.client.get('/api/notifications/unread-count/').data['unread'], initial - 1)

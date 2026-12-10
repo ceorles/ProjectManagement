@@ -93,7 +93,7 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
   const isStudent = values.role === 'student' || values.role === 'assistant'
   const isVisitor = values.role === 'student' && values.classification === 'visitor'
   const requiresSchoolDetails = values.role === 'student' && !isVisitor
-  const hadOptionalProgram = account?.role === 'student'
+  const canKeepBlankProgram = values.classification !== 'irregular' && account?.role === 'student'
     && account.classification !== 'visitor' && !account.program
 
   return (
@@ -133,7 +133,7 @@ function UserFormModal({ account, defaultRole, onClose, onSaved }) {
               {...bind('student_id')} />
             <YearLevelField emptyLabel="Not set" {...bind('year_level')} />
             <ProgramField className="span-2" emptyLabel="Not set"
-              required={requiresSchoolDetails && !hadOptionalProgram}
+              required={requiresSchoolDetails && !canKeepBlankProgram}
               hint={isVisitor ? 'Optional for visitors.' : undefined} {...bind('program')} />
           </>
         )}

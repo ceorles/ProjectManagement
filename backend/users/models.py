@@ -49,6 +49,7 @@ class User(AbstractUser):
 
     class Classification(models.TextChoices):
         REGULAR = 'regular', 'Regular Student'
+        IRREGULAR = 'irregular', 'Irregular Student'
         ALUMNI = 'alumni', 'Alumni Student'
         VISITOR = 'visitor', 'Visitor'
 
@@ -60,7 +61,7 @@ class User(AbstractUser):
 
     # Student details
     classification = models.CharField(
-        max_length=7, choices=Classification.choices,
+        max_length=9, choices=Classification.choices,
         default=Classification.REGULAR, db_default=Classification.REGULAR,
     )
     student_id = models.CharField(

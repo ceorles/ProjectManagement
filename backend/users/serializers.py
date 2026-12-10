@@ -44,7 +44,8 @@ def _unique_student_id(value, instance=None):
 
 def _require_school_details(attrs, instance=None):
     """Require school details while preserving existing incomplete program data."""
-    if attrs.get('classification', getattr(instance, 'classification', None)) == User.Classification.VISITOR:
+    classification = attrs.get('classification', getattr(instance, 'classification', None))
+    if classification == User.Classification.VISITOR:
         return
 
     student_id = attrs.get('student_id', getattr(instance, 'student_id', None))
@@ -52,6 +53,7 @@ def _require_school_details(attrs, instance=None):
     existing_without_program = (
         instance is not None and instance.is_student and not instance.program
         and instance.classification != User.Classification.VISITOR
+        and classification != User.Classification.IRREGULAR
     )
     errors = {}
     if not student_id:

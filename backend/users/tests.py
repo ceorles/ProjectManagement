@@ -61,6 +61,15 @@ class RegistrationTests(PortalTestCase):
         self.assertEqual(refreshed.status_code, 200)
         self.assertEqual(refreshed.data['user']['classification'], 'alumni')
 
+    def test_irregular_classification_survives_session_refresh(self):
+        registration = self.client.post('/api/auth/register/', self.payload(classification='irregular'))
+        self.assertEqual(registration.status_code, 201, registration.data)
+        self.assertEqual(registration.data['user']['classification'], 'irregular')
+        refreshed = self.client.post('/api/auth/refresh/', **AJAX)
+        self.assertEqual(refreshed.status_code, 200)
+        self.assertEqual(refreshed.data['user']['classification'], 'irregular')
+        self.assertEqual(refreshed.data['user']['program'], PROGRAMS['BSIT'])
+
     def test_visitors_can_register_without_program_or_school_id(self):
         payload = self.payload(classification='visitor')
         del payload['program'], payload['student_id']
@@ -71,15 +80,15 @@ class RegistrationTests(PortalTestCase):
             self.assertEqual(registration.data['user']['program'], '')
             self.assertIsNone(registration.data['user']['student_id'])
 
-    def test_regular_and_alumni_need_a_program(self):
-        for classification in ('regular', 'alumni'):
+    def test_school_classifications_need_a_program_and_student_id(self):
+        for classification in ('regular', 'irregular', 'alumni'):
             registration = self.client.post('/api/auth/register/', self.payload(
                 classification=classification, program='', student_id=''))
             self.assertEqual(registration.status_code, 400)
             self.assertEqual(set(registration.data['error']['fields']), {'program', 'student_id'})
 
     def test_registration_rejects_unknown_or_combined_classification(self):
-        for invalid in ('alumni,visitor', 'unknown', ['alumni', 'visitor']):
+        for invalid in ('alumni,visitor', 'unknown', ['irregular', 'visitor']):
             registration = self.client.post(
                 '/api/auth/register/', self.payload(classification=invalid), format='json')
             self.assertEqual(registration.status_code, 400)
@@ -209,6 +218,25 @@ class AccountManagementTests(PortalTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(response.data['program'], '')
         self.assertEqual(response.data['classification'], 'regular')
+
+    def test_admin_can_create_an_irregular_student(self):
+        self.login_as(self.admin)
+        response = self.client.post('/api/users/', {
+            'email': 'managed.irregular@test.edu', 'first_name': 'Managed', 'last_name': 'Irregular',
+            'role': 'student', 'classification': 'irregular', 'password': PASSWORD,
+            'program': 'BSIT', 'student_id': '023A-00502',
+        })
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['classification'], 'irregular')
+        self.assertEqual(response.data['program'], PROGRAMS['BSIT'])
+
+    def test_admin_needs_a_program_to_reclassify_a_legacy_student_as_irregular(self):
+        self.login_as(self.admin)
+        response = self.client.patch(f'/api/users/{self.student.pk}/', {'classification': 'irregular'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('program', response.data['error']['fields'])
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.classification, 'regular')
 
     def test_only_admins_can_manage_accounts(self):
         for user in (self.librarian, self.student):

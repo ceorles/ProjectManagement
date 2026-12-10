@@ -10,7 +10,7 @@ session.
 
 | Area | State |
 |---|---|
-| Backend (Django REST API) | Complete. 215 automated tests pass. |
+| Backend (Django REST API) | Complete. 230 automated tests pass on SQLite. |
 | Frontend (React + Vite) | Complete. Builds, and lints with no warnings. |
 | Library revision (real stakeholder data) | Complete and tested (details below). |
 | PWA (manifest, service worker, icons) | Complete (unchanged by the revision). |
@@ -18,8 +18,29 @@ session.
 | Documentation | `README.md`, `frontend/README.md`, `docs/Functional_Requirements.pdf` and `.md` (see `docs/`). |
 
 The production deployment uses a Render Static Site, a Render Web Service and
-Supabase PostgreSQL. Revision 6 was verified locally. Its migration is ready for
-the existing Render deployment process.
+Supabase PostgreSQL. The Irregular Student revision was verified locally. Its
+migration is ready for the existing Render deployment process.
+
+## Session of 2026-12-10: revision 7 (Irregular Student)
+
+- Added **Irregular Student** to the shared classification choices for Student
+  registration, Admin account management, student profiles and staff
+  reservation filters. The existing reservation and notification APIs display
+  the saved classification. Irregular Student requires a DLL student ID and an
+  official program.
+- Migration `users.0007_irregular_student_classification` widens the field from
+  7 to 9 characters and keeps the Regular Student default. The PostgreSQL
+  rehearsal verified preservation of existing classifications, account fields,
+  reservation links and historical notice text.
+- A fresh read-only Supabase backup was verified at
+  `backend/backup-supabase-before-irregular-classification-2026-12-10.dump`.
+  Git ignores it. The earlier backup checksum matched. The migration ran
+  against isolated databases during testing.
+- **Verification:** 230 SQLite tests and 100 targeted PostgreSQL tests passed.
+  Migration consistency, frontend lint and production build passed. Browser
+  checks covered the four options, Irregular registration and profile refresh,
+  Admin form requirements, combined filters and reset, notification links,
+  Faculty approval and the desk code lookup.
 
 ## Session of 2026-12-10: revision 6 (classification, filters and Faculty)
 

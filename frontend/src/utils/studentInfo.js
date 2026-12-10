@@ -11,6 +11,7 @@ export const YEAR_LEVELS = [
 
 export const STUDENT_CLASSIFICATIONS = {
   regular: 'Regular Student',
+  irregular: 'Irregular Student',
   alumni: 'Alumni Student',
   visitor: 'Visitor',
 }
