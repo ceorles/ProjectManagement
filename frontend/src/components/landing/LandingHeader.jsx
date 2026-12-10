@@ -16,17 +16,12 @@ const LANDING_LINKS = [
 
 const WIDE = '(min-width: 900px)'
 
-/**
- * Landing page header: brand, section links, Install and Login. On narrow
- * screens the links and Install move into a menu; Login stays visible.
- */
 export default function LandingHeader() {
   const { isAuthenticated } = useAuth()
   const { installed, install, helpOpen, closeHelp } = useInstallPrompt()
   const [open, setOpen] = useState(false)
   const ref = useDismiss(open, () => setOpen(false))
 
-  // The menu closes when the window grows wide enough to show the full bar.
   useEffect(() => {
     if (!open) return undefined
     const media = window.matchMedia(WIDE)
